@@ -1,0 +1,13 @@
+{
+    "1": {
+        "id": "1",
+        "nombre": "michi",
+        "tipo": "gato",
+        "duenio": "german",
+        "duenio_nombre": "german fernandez",
+        "motivo": "le duele la pata",
+        "turno_solicitado": true,
+        "turno": "2025-10-16 15:30 - Clínica central",
+        "diagnostico": "fractura"
+    }
+}

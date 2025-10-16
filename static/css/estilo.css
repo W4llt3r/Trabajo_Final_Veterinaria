@@ -1,0 +1,52 @@
+
+        body {
+            background-color: #f7f7f7;
+        }
+        .container {
+            max-width: 400px;
+            margin-top: 80px;
+            padding: 30px;
+            background: #fff;
+            border-radius: 15px;
+            box-shadow: 0px 4px 12px rgba(0,0,0,0.1);
+        }
+        input, select {
+            width: 100%;
+            margin-bottom: 12px;
+            padding: 10px;
+            border: 1px solid #ccc;
+            border-radius: 8px;
+        }
+        button {
+            width: 100%;
+            background-color: #007bff;
+            color: white;
+            border: none;
+            padding: 10px;
+            border-radius: 8px;
+            font-weight: 600;
+        }
+        .link {
+            color: #007bff;
+            cursor: pointer;
+            text-align: center;
+            margin-top: 10px;
+        }
+        #alert {
+            display: none;
+            margin-bottom: 15px;
+            padding: 10px;
+            border-radius: 8px;
+        }
+
+        #login-form{
+            display:none"
+        }
+
+        #alert{
+            display:none;
+        }
+
+        #form-agregar{
+            display:none;
+        }

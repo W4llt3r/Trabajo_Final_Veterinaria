@@ -1,0 +1,193 @@
+<!-- <!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Panel del Veterinario</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/css/bootstrap.min.css" rel="stylesheet">
+    <style>
+        body { background-color: #eef5ff; }
+        .container { margin-top: 80px; }
+        .card { border-radius: 12px; box-shadow: 0 3px 8px rgba(0,0,0,0.1); }
+        .logout-btn { position: absolute; right: 20px; top: 20px; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <button class="btn btn-danger logout-btn" onclick="logout()">Cerrar sesión</button>
+        <h2 class="text-center mb-4">🐶 Panel del Veterinario</h2>
+    <div id="alert" class="alert alert-warning text-center"></div>
+
+    <div class="card p-3">
+        <h4>Bienvenido, <span id="username"></span></h4>
+        <p>Aquí podrás gestionar tus pacientes, cargar diagnósticos y ver el historial de las mascotas.</p>
+        </div>
+    </div>
+
+    <script>
+    function logout() {
+        localStorage.removeItem("access_token");
+        window.location.href = "/login.html";
+    }
+
+  // Verificar token
+    const token = localStorage.getItem("access_token");
+    if (!token) {
+    window.location.href = "/login.html";
+    }
+
+    try {
+        const payload = JSON.parse(atob(token.split('.')[1]));
+        const role = payload.sub?.role || payload.role || payload.identity?.role;
+        const username = payload.sub?.username || payload.username || payload.identity?.username || "Usuario";
+
+        document.getElementById("username").innerText = username;
+
+    if (role !== "veterinario") {
+        document.getElementById("alert").innerText = "Acceso denegado: esta página es solo para veterinarios.";
+        document.getElementById("alert").style.display = "block";
+        setTimeout(() => logout(), 2000);
+        }
+    } catch (e) {
+        console.error("Token inválido:", e);
+        logout();
+    }
+    </script>
+</body>
+</html> -->
+
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Panel de Veterinarios</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/css/bootstrap.min.css">
+</head>
+<body class="bg-light">
+
+    <div class="container mt-4">
+        <h2>Panel del Veterinario</h2>
+        <button class="btn btn-secondary mb-3" onclick="logout()">Cerrar sesión</button>
+        <div id="alert" class="alert d-none"></div>
+
+        <div id="lista-mascotas" class="row"></div>
+    </div>
+
+<script>
+const token = localStorage.getItem("access_token");
+    if (!token) window.location.href = "/login.html";
+
+let payload = {};
+    try {
+        payload = JSON.parse(atob(token.split('.')[1]));
+    } catch (e) {
+        window.location.href = "/login.html";
+    }
+
+    const role = payload.sub?.role || payload.role || payload.identity?.role;
+    if (role !== "veterinario") {
+        alert("Acceso denegado: solo veterinarios.");
+        window.location.href = "/login.html";
+    }
+
+    async function cargarMascotas() {
+        const res = await fetch("/mascotas", {
+        headers: { "Authorization": "Bearer " + token }
+        });
+        const data = await res.json();
+        mostrarMascotas(data);
+    }
+
+    function mostrarMascotas(mascotas) {
+        const cont = document.querySelector("#lista-mascotas");
+        cont.innerHTML = "";
+
+    const lista = Object.values(mascotas);
+    if (lista.length === 0) {
+        cont.innerHTML = `<div class="card p-3 text-center"><p>No hay mascotas registradas.</p></div>`;
+    return;
+    }
+
+    lista.forEach(m => {
+    const card = document.createElement("div");
+        card.className = "col-md-4";
+        card.innerHTML = `
+        <div class="card mb-3 shadow-sm">
+        <div class="card-body">
+            <h5 class="card-title">${m.nombre}</h5>
+            <p><strong>Tipo:</strong> ${m.tipo}</p>
+            <p><strong>Dueño:</strong> ${m.duenio_nombre || m.duenio}</p>
+            <p><strong>Motivo:</strong> ${m.motivo}</p>
+            <hr>
+            <div class="mb-2">
+            <label class="form-label"><strong>Fecha del turno:</strong></label>
+            <input type="date" id="fecha-${m.id}" class="form-control mb-1" value="${m.fecha || ''}">
+            <label class="form-label"><strong>Hora:</strong></label>
+            <input type="time" id="hora-${m.id}" class="form-control mb-1" value="${m.hora || ''}">
+            <label class="form-label"><strong>Lugar:</strong></label>
+            <input type="text" id="lugar-${m.id}" class="form-control mb-2" placeholder="Ej: Clínica Central" value="${m.lugar || ''}">
+            </div>
+
+            <label class="form-label"><strong>Diagnóstico:</strong></label>
+            <textarea id="diagnostico-${m.id}" class="form-control mb-2" rows="2" placeholder="Escribí el diagnóstico...">${m.diagnostico || ""}</textarea>
+
+            <button class="btn btn-success btn-sm me-2" onclick="guardarTurno(${m.id}) ">Guardar turno</button>
+            <button class="btn btn-danger btn-sm" onclick="borrarMascota(${m.id})">Borrar</button>
+            </div>
+        </div>
+        `;
+        cont.appendChild(card);
+    });
+}
+
+    async function guardarTurno(id) {
+        const fecha = document.querySelector(`#fecha-${id}`).value;
+        const hora = document.querySelector(`#hora-${id}`).value;
+        const lugar = document.querySelector(`#lugar-${id}`).value.trim();
+        const diagnostico = document.querySelector(`#diagnostico-${id}`).value.trim();
+
+    if (!fecha || !hora || !lugar) {
+        alert("Completá fecha, hora y lugar para asignar el turno.");
+        return;
+    }
+
+    const turno = `${fecha} ${hora} - ${lugar}`;
+    const res = await fetch(`/mascotas/${id}`, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json", "Authorization": "Bearer " + token },
+    body: JSON.stringify({ turno, fecha, hora, lugar, diagnostico })
+    });
+
+    if (res.ok) {
+        alert("Turno y diagnóstico guardados correctamente.");
+        cargarMascotas();
+    } else {
+        alert("Error al guardar el turno.");
+    }
+}
+
+async function borrarMascota(id) {
+    if (!confirm("¿Eliminar esta mascota?")) return;
+        const res = await fetch(`/mascotas/${id}`, {
+    method: "DELETE",
+    headers: { "Authorization": "Bearer " + token }
+    });
+        if (res.ok) {
+            alert("Mascota eliminada.");
+            cargarMascotas();
+        } else {
+            alert("Error al eliminar la mascota.");
+        }
+}
+
+function logout() {
+    localStorage.removeItem("access_token");
+    window.location.href = "/login.html";
+}
+
+cargarMascotas();
+</script>
+
+</body>
+</html>

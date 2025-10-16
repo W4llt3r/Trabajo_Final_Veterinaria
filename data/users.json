@@ -1,0 +1,18 @@
+{
+    "doc1": {
+        "password": "$2b$12$pBjYk1xWRmZFNnpQVFrbveEotXSiQm0HqgU5HkijxE6f9SHZ/PwEG",
+        "role": "veterinario"
+    },
+    "doc2": {
+        "password": "$2b$12$DtWe.P2pgFXiG0A3tdSxtOIMJ//JVSSfLjObGKlcWFrYcjdsq7ggS",
+        "role": "veterinario"
+    },
+    "german": {
+        "password": "$2b$12$Zp8SXXOuDlEEY557zZm8GOItiy2oVcv17x/uAYt77BOj9FPF48xn.",
+        "role": "cliente"
+    },
+    "papo": {
+        "password": "$2b$12$U4uzW4ioPGYl56M15vaoUu5F9b.UzRSm5OQ0vCvQUBrEIiozdPHiu",
+        "role": "cliente"
+    }
+}

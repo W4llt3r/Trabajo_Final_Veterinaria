@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Iniciar sesión o Registrarse</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="/static/css/estilo.css">
+</head>
+<body>
+    <div class="container">
+        <h2 id="form-title" class="text-center mb-3">Iniciar sesión</h2>
+        <div id="alert" class="alert"></div>
+
+        <!-- FORMULARIO LOGIN -->
+        <div id="login-form">
+            <input type="text" id="login-username" placeholder="Usuario" />
+            <input type="password" id="login-password" placeholder="Contraseña" />
+            <button onclick="login()">Ingresar</button>
+            <div class="link" onclick="mostrarRegistro()">¿No tenés cuenta? Registrate</div>
+        </div>
+
+        <!-- FORMULARIO REGISTRO -->
+        <div id="register-form">
+            <input type="text" id="register-username" placeholder="Nuevo usuario" />
+            <input type="password" id="register-password" placeholder="Contraseña"/>
+                    <label for="register-role">Elige una opción:</label>
+                        <select id="register-role" name="register-role" required>
+                            <option value="cliente">Cliente</option>
+                            <option value="veterinario">Veterinario</option>
+                        </select>
+                <button onclick="registrar()">Registrar</button>
+            <div class="link" onclick="mostrarLogin()">¿Ya tenés cuenta? Iniciá sesión</div>
+        </div>
+    </div>
+
+    <script>
+    // Mostrar / ocultar formularios
+    function mostrarRegistro() {
+        document.querySelector('#login-form').style.display = "none";
+        document.querySelector('#register-form').style.display = "block";
+        document.querySelector('#form-title').innerText = "Registro";
+        ocultarAlerta();
+    }
+
+    function mostrarLogin() {
+        document.querySelector('#login-form').style.display = "block";
+        document.querySelector('#register-form').style.display = "none";
+        document.querySelector('#form-title').innerText = "Iniciar sesión";
+        ocultarAlerta();
+    }
+
+    function mostrarAlerta(mensaje, tipo="error") {
+        const alertBox = document.querySelector('#alert');
+        alertBox.innerText = mensaje;
+        alertBox.style.display = "block";
+        alertBox.style.background = tipo === "ok" ? "#d4edda" : "#f8d7da";
+        alertBox.style.border = tipo === "ok" ? "1px solid #28a745" : "1px solid #dc3545";
+        alertBox.style.color = tipo === "ok" ? "#155724" : "#721c24";
+    }
+
+    function ocultarAlerta() {
+        document.querySelector('#alert').style.display = "none";
+    }
+
+    // 🔹 LOGIN
+    async function login() {
+        const username = document.querySelector('#login-username').value.trim();
+        const password = document.querySelector('#login-password').value.trim();
+
+        if (!username || !password) {
+            mostrarAlerta("Por favor, completá todos los campos.");
+            return;
+        }
+
+        try {
+            const response = await fetch("/login", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ username, password })
+            });
+
+            const data = await response.json();
+
+            if (!response.ok) {
+                mostrarAlerta(data.message || "Error de autenticación.");
+                return;
+            }
+
+            // ✅ Guardar token
+            localStorage.setItem("access_token", data.access_token);
+
+            // ✅ Decodificar el token JWT
+            const payload = JSON.parse(atob(data.access_token.split('.')[1]));
+            const role = payload.sub?.role || payload.role || payload.identity?.role;
+
+            console.log("Rol detectado:", role);
+
+            // ✅ Redirigir según el rol
+            if (role === "cliente") {
+                window.location.href = "/mascotas.html";
+            } else if (role === "veterinario") {
+                window.location.href = "/veterinarios.html";
+            } else {
+                mostrarAlerta("Rol desconocido. Contactá al administrador.");
+            }
+
+        } catch (error) {
+            console.error("Error:", error);
+            mostrarAlerta("Error de conexión con el servidor.");
+        }
+    }
+
+    // 🔹 REGISTRO
+    async function registrar() {
+        const username = document.querySelector('#register-username').value.trim();
+        const password = document.querySelector('#register-password').value.trim();
+        const role = document.querySelector('#register-role').value;
+
+        if (!username || !password) {
+            mostrarAlerta("Por favor, completá todos los campos.");
+            return;
+        }
+
+        try {
+            const response = await fetch("/registro", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ username, password, role })
+            });
+
+            const data = await response.json();
+
+            if (!response.ok) {
+                mostrarAlerta(data.message || "Error al registrar usuario.");
+                return;
+            }
+
+            mostrarAlerta("Usuario registrado con éxito. Ahora podés iniciar sesión.", "ok");
+            setTimeout(() => mostrarLogin(), 1500);
+
+        } catch (error) {
+            console.error("Error:", error);
+            mostrarAlerta("Error de conexión con el servidor.");
+        }
+    }
+    </script>
+</body>
+</html>
+

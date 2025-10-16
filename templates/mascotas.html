@@ -1,0 +1,494 @@
+<!-- <!DOCTYPE html>
+Funciona
+<html lang="es">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Panel de Cliente - Mascotas</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/css/bootstrap.min.css" rel="stylesheet">
+    <style>
+        body { background-color: #f5f5f5; }
+        .container { margin-top: 80px; }
+        .card { border-radius: 12px; box-shadow: 0 3px 8px rgba(0,0,0,0.1); }
+        .logout-btn { position: absolute; right: 20px; top: 20px; }
+    </style>
+</head>
+<body class="bg-light">
+    <div class="container">
+        <button class="btn btn-danger logout-btn" onclick="logout()">Cerrar sesión</button>
+            <h2 class="text-center mb-4">🐾 Panel del Cliente</h2>
+    <div id="alert" class="alert alert-warning text-center"></div>
+
+        <div class="card p-3">
+            <h4>Bienvenido, <span id="username"></span></h4>
+            <p>Desde aquí podrás gestionar tus mascotas y ver su información médica.</p>
+        </div>
+    </div>
+
+    <script>
+    function logout() {
+        localStorage.removeItem("access_token");
+        window.location.href = "/login.html";
+    }
+
+  // Verificar token
+    const token = localStorage.getItem("access_token");
+    if (!token) {
+        window.location.href = "/login.html";
+    }
+
+    try {
+        const payload = JSON.parse(atob(token.split('.')[1]));
+        const role = payload.sub?.role || payload.role || payload.identity?.role;
+        const username = payload.sub?.username || payload.username || payload.identity?.username || "Usuario";
+
+        document.getElementById("username").innerText = username;
+
+        if (role !== "cliente") {
+        document.getElementById("alert").innerText = "Acceso denegado: esta página es solo para clientes.";
+        document.getElementById("alert").style.display = "block";
+        setTimeout(() => logout(), 2000);
+        }
+    } catch (e) {
+        console.error("Token inválido:", e);
+        logout();
+    }
+    </script>
+</body>
+</html> -->
+
+<!--
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<title>Panel de Mascotas</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/css/bootstrap.min.css">
+<link rel="stylesheet" href="/static/css/estilo.css">
+</head>
+<body class="bg-light">
+
+<div class="container mt-4">
+    <h2>Panel de Mascotas</h2>
+        <div id="alert" class="alert" style="display:none;"></div>
+            <button class="btn btn-secondary mb-3" onclick="logout()">Cerrar sesión</button>
+
+        <div id="form-agregar" class="card p-3 mb-4" style="display:none;">
+    <h5>Agregar Mascota</h5>
+    <input type="text" id="nombre" placeholder="Nombre" class="form-control mb-2">
+    <input type="text" id="tipo" placeholder="Tipo de mascota" class="form-control mb-2">
+    <input type="text" id="motivo" placeholder="Motivo de la consulta" class="form-control mb-2">
+    <button class="btn btn-primary" onclick="agregarMascota()">Guardar</button>
+  </div>
+
+  <div id="lista-mascotas" class="row"></div>
+</div>
+
+<script>
+const token = localStorage.getItem("access_token");
+if (!token) window.location.href = "/login.html";
+
+let payload = {};
+try {
+  payload = JSON.parse(atob(token.split('.')[1]));
+} catch (e) {
+  console.error("Error al decodificar token:", e);
+  window.location.href = "/login.html";
+}
+
+const role = payload.sub?.role || payload.role || payload.identity?.role;
+const username = payload.sub?.username || payload.username || payload.identity?.username;
+
+if (role === "cliente") document.querySelector("#form-agregar").style.display = "block";
+
+async function cargarMascotas() {
+  const res = await fetch("/mascotas", {
+    headers: { "Authorization": "Bearer " + token }
+  });
+  const data = await res.json();
+  mostrarMascotas(data);
+}
+
+function mostrarMascotas(mascotas) {
+  const cont = document.querySelector("#lista-mascotas");
+  cont.innerHTML = "";
+
+  Object.values(mascotas).forEach(m => {
+    const card = document.createElement("div");
+    card.className = "col-md-4";
+    card.innerHTML = `
+      <div class="card mb-3">
+        <div class="card-body">
+          <h5>${m.nombre}</h5>
+          <p><strong>Tipo:</strong> ${m.tipo}</p>
+          <p><strong>Dueño:</strong> ${m.duenio}</p>
+          <p><strong>Motivo:</strong> ${m.motivo}</p>
+          <p><strong>Turno:</strong> ${m.turno || "(sin asignar)"}</p>
+          <p><strong>Diagnóstico:</strong> ${m.diagnostico || "(pendiente)"}</p>
+          ${role === "veterinario" ? `
+          <input type="datetime-local" id="turno-${m.id}" class="form-control mb-2" placeholder="Fecha y hora de turno">
+          <input type="text" id="diag-${m.id}" class="form-control mb-2" placeholder="Diagnóstico">
+          <button class="btn btn-success btn-sm" onclick="actualizar(${m.id})">Actualizar</button>
+          <button class="btn btn-danger btn-sm" onclick="borrar(${m.id})">Eliminar</button>
+          ` : ""}
+        </div>
+      </div>
+    `;
+    cont.appendChild(card);
+  });
+}
+
+async function agregarMascota() {
+  const nombre = document.querySelector("#nombre").value.trim();
+  const tipo = document.querySelector("#tipo").value.trim();
+  const motivo = document.querySelector("#motivo").value.trim();
+
+  if (!nombre || !tipo || !motivo) return alert("Completa todos los campos.");
+
+  const res = await fetch("/mascotas", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "Authorization": "Bearer " + token },
+    body: JSON.stringify({ nombre, tipo, motivo })
+  });
+  if (res.ok) cargarMascotas();
+}
+
+async function actualizar(id) {
+  const turno = document.querySelector(`#turno-${id}`).value;
+  const diagnostico = document.querySelector(`#diag-${id}`).value;
+
+  const res = await fetch(`/mascotas/${id}`, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json", "Authorization": "Bearer " + token },
+    body: JSON.stringify({ turno, diagnostico })
+  });
+  if (res.ok) cargarMascotas();
+}
+
+async function borrar(id) {
+  if (!confirm("¿Eliminar esta mascota?")) return;
+  await fetch(`/mascotas/${id}`, {
+    method: "DELETE",
+    headers: { "Authorization": "Bearer " + token }
+  });
+  cargarMascotas();
+}
+
+function logout() {
+  localStorage.removeItem("access_token");
+  window.location.href = "/login.html";
+}
+
+cargarMascotas();
+</script>
+</body>
+</html>
+-->
+
+<!--
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<title>Panel de Mascotas</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/css/bootstrap.min.css">
+</head>
+<body class="bg-light">
+
+<div class="container mt-4">
+    <h2>Panel de Mascotas</h2>
+    <div id="alert" class="alert"></div>
+        <button class="btn btn-secondary mb-3" onclick="logout()">Cerrar sesión</button>
+    <div id="form-agregar" class="card p-3 mb-4">
+    <h5>Registrar nueva mascota</h5>
+    <input type="text" id="nombre" placeholder="Nombre de la mascota" class="form-control mb-2">
+    <input type="text" id="tipo" placeholder="Tipo de mascota (perro, gato...)" class="form-control mb-2">
+    <input type="text" id="duenio_nombre" placeholder="Nombre completo del dueño" class="form-control mb-2">
+    <textarea id="motivo" placeholder="Motivo de la consulta" class="form-control mb-2"></textarea>
+    <button class="btn btn-primary" onclick="agregarMascota()">Guardar mascota</button>
+    </div>
+
+    <div id="lista-mascotas" class="row"></div>
+</div>
+
+<script>
+const token = localStorage.getItem("access_token");
+if (!token) window.location.href = "/login.html";
+
+let payload = {};
+    try {
+    payload = JSON.parse(atob(token.split('.')[1]));
+    } catch (e) {
+    window.location.href = "/login.html";
+}
+
+const role = payload.sub?.role || payload.role || payload.identity?.role;
+const username = payload.sub?.username || payload.username || payload.identity?.username;
+if (role === "cliente") document.querySelector("#form-agregar").style.display = "block";
+
+async function cargarMascotas() {
+    const res = await fetch("/mascotas", {
+    headers: { "Authorization": "Bearer " + token }
+    });
+    const data = await res.json();
+    mostrarMascotas(data);
+}
+
+function mostrarMascotas(mascotas) {
+    const cont = document.querySelector("#lista-mascotas");
+    cont.innerHTML = "";
+
+    const lista = Object.values(mascotas);
+        if (lista.length === 0) {
+            cont.innerHTML = `<div class="card p-3 text-center"><p>No tenés mascotas registradas.</p></div>`;
+    return;
+    }
+
+    lista.forEach(m => {
+    const card = document.createElement("div");
+    card.className = "col-md-4";
+    let turnoInfo = "";
+    if (m.turno_solicitado && !m.turno) turnoInfo = `<span class="badge bg-warning">Turno solicitado</span>`;
+    else if (m.turno) turnoInfo = `<span class="badge bg-success">Turno concedido: ${m.turno}</span>`;
+
+    card.innerHTML = `
+        <div class="card mb-3">
+            <div class="card-body">
+                <h5>${m.nombre}</h5>
+                <p><strong>Tipo:</strong> ${m.tipo}</p>
+                <p><strong>Dueño:</strong> ${m.duenio_nombre || m.duenio}</p>
+                <p><strong>Motivo:</strong> ${m.motivo}</p>
+                <p>${turnoInfo}</p>
+                <p><strong>Diagnóstico:</strong> ${m.diagnostico || "(pendiente)"}</p>
+                ${role === "cliente" ? `
+                <button class="btn btn-outline-primary btn-sm me-2" onclick="solicitarTurno (${m.id}, ${m.turno_solicitado})" ${m.turno_solicitado || m.turno ?  "disabled" : ""}>
+                    Solicitar turno
+                </button>
+                <button class="btn btn-outline-warning btn-sm me-2" onclick="editarMascota($    {m.id})">Modificar</button>
+                <button class="btn btn-outline-danger btn-sm" onclick="borrar(${m.id})  ">Borrar</button>
+            ` : ""}
+            </div>
+        </div>
+    `;
+    cont.appendChild(card);
+    });
+}
+
+async function agregarMascota() {
+    const nombre = document.querySelector("#nombre").value.trim();
+    const tipo = document.querySelector("#tipo").value.trim();
+    const duenio_nombre = document.querySelector("#duenio_nombre").value.trim();
+    const motivo = document.querySelector("#motivo").value.trim();
+    if (!nombre || !tipo || !duenio_nombre || !motivo) return alert("Completa todos los   campos.");
+
+    const res = await fetch("/mascotas", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "Authorization": "Bearer " + token },
+        body: JSON.stringify({ nombre, tipo, duenio_nombre, motivo })
+    });
+    if (res.ok) {
+        document.querySelector("#nombre").value = "";
+        document.querySelector("#tipo").value = "";
+        document.querySelector("#duenio_nombre").value = "";
+        document.querySelector("#motivo").value = "";
+        cargarMascotas();
+    }
+}
+
+async function solicitarTurno(id, yaSolicitado) {
+    if (yaSolicitado) return;
+    await fetch(`/mascotas/${id}`, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json", "Authorization": "Bearer " + token },
+    body: JSON.stringify({ turno_solicitado: true })
+    });
+    cargarMascotas();
+}
+
+async function editarMascota(id) {
+    const nuevoNombre = prompt("Nuevo nombre:");
+    const nuevoTipo = prompt("Nuevo tipo:");
+    const nuevoMotivo = prompt("Nuevo motivo:");
+    if (!nuevoNombre || !nuevoTipo || !nuevoMotivo) return;
+
+    await fetch(`/mascotas/${id}`, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json", "Authorization": "Bearer " + token },
+    body: JSON.stringify({ nombre: nuevoNombre, tipo: nuevoTipo, motivo: nuevoMotivo })
+    });
+    cargarMascotas();
+}
+
+async function borrar(id) {
+    if (!confirm("¿Eliminar esta mascota?")) return;
+    await fetch(`/mascotas/${id}`, {
+        method: "DELETE",
+        headers: { "Authorization": "Bearer " + token }
+    });
+    cargarMascotas();
+    }
+
+    function logout() {
+        localStorage.removeItem("access_token");
+        window.location.href = "/login.html";
+    }
+
+    cargarMascotas();
+    </script>
+</body>
+</html>
+-->
+
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Panel de Mascotas</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/css/bootstrap.min.css">
+</head>
+<body class="bg-light">
+
+<div class="container mt-4">
+  <h2>Panel de Mascotas</h2>
+  <div id="alert" class="alert"></div>
+  <button class="btn btn-secondary mb-3" onclick="logout()">Cerrar sesión</button>
+
+  <div id="form-agregar" class="card p-3 mb-4">
+    <h5>Registrar nueva mascota</h5>
+    <input type="text" id="nombre" placeholder="Nombre de la mascota" class="form-control mb-2">
+    <input type="text" id="tipo" placeholder="Tipo de mascota (perro, gato...)" class="form-control mb-2">
+    <input type="text" id="duenio_nombre" placeholder="Nombre completo del dueño" class="form-control mb-2">
+    <textarea id="motivo" placeholder="Motivo de la consulta" class="form-control mb-2"></textarea>
+    <button class="btn btn-primary" onclick="agregarMascota()">Guardar mascota</button>
+  </div>
+
+  <div id="lista-mascotas" class="row"></div>
+</div>
+
+<script>
+const token = localStorage.getItem("access_token");
+if (!token) window.location.href = "/login.html";
+
+let payload = {};
+try {
+  payload = JSON.parse(atob(token.split('.')[1]));
+} catch (e) {
+  window.location.href = "/login.html";
+}
+
+const role = payload.sub?.role || payload.role || payload.identity?.role;
+const username = payload.sub?.username || payload.username || payload.identity?.username;
+if (role === "cliente") document.querySelector("#form-agregar").style.display = "block";
+
+async function cargarMascotas() {
+  const res = await fetch("/mascotas", {
+    headers: { "Authorization": "Bearer " + token }
+  });
+  const data = await res.json();
+  mostrarMascotas(data);
+}
+
+function mostrarMascotas(mascotas) {
+  const cont = document.querySelector("#lista-mascotas");
+  cont.innerHTML = "";
+
+  const lista = Object.values(mascotas);
+  if (lista.length === 0) {
+    cont.innerHTML = `<div class="card p-3 text-center"><p>No tenés mascotas registradas.</p></div>`;
+    return;
+  }
+
+  lista.forEach(m => {
+    const card = document.createElement("div");
+    card.className = "col-md-4";
+    let turnoInfo = "";
+    if (m.turno_solicitado && !m.turno) turnoInfo = `<span class="badge bg-warning">Turno solicitado</span>`;
+    else if (m.turno) turnoInfo = `<span class="badge bg-success">Turno concedido: ${m.turno}</span>`;
+
+    card.innerHTML = `
+      <div class="card mb-3">
+        <div class="card-body">
+          <h5>${m.nombre}</h5>
+          <p><strong>Tipo:</strong> ${m.tipo}</p>
+          <p><strong>Dueño:</strong> ${m.duenio_nombre || m.duenio}</p>
+          <p><strong>Motivo:</strong> ${m.motivo}</p>
+          <p>${turnoInfo}</p>
+          <p><strong>Diagnóstico:</strong> ${m.diagnostico || "(pendiente)"}</p>
+          ${role === "cliente" ? `
+            <button class="btn btn-outline-primary btn-sm me-2" onclick="solicitarTurno(${m.id}, ${m.turno_solicitado})" ${m.turno_solicitado || m.turno ? "disabled" : ""}>
+              Solicitar turno
+            </button>
+            <button class="btn btn-outline-warning btn-sm me-2" onclick="editarMascota(${m.id})">Modificar</button>
+            <button class="btn btn-outline-danger btn-sm" onclick="borrar(${m.id})">Borrar</button>
+          ` : ""}
+        </div>
+      </div>
+    `;
+    cont.appendChild(card);
+  });
+}
+
+async function agregarMascota() {
+  const nombre = document.querySelector("#nombre").value.trim();
+  const tipo = document.querySelector("#tipo").value.trim();
+  const duenio_nombre = document.querySelector("#duenio_nombre").value.trim();
+  const motivo = document.querySelector("#motivo").value.trim();
+  if (!nombre || !tipo || !duenio_nombre || !motivo) return alert("Completa todos los campos.");
+
+  const res = await fetch("/mascotas", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "Authorization": "Bearer " + token },
+    body: JSON.stringify({ nombre, tipo, duenio_nombre, motivo })
+  });
+  if (res.ok) {
+    document.querySelector("#nombre").value = "";
+    document.querySelector("#tipo").value = "";
+    document.querySelector("#duenio_nombre").value = "";
+    document.querySelector("#motivo").value = "";
+    cargarMascotas();
+  }
+}
+
+async function solicitarTurno(id, yaSolicitado) {
+  if (yaSolicitado) return;
+  await fetch(`/mascotas/${id}`, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json", "Authorization": "Bearer " + token },
+    body: JSON.stringify({ turno_solicitado: true })
+  });
+  cargarMascotas();
+}
+
+async function editarMascota(id) {
+  const nuevoNombre = prompt("Nuevo nombre:");
+  const nuevoTipo = prompt("Nuevo tipo:");
+  const nuevoMotivo = prompt("Nuevo motivo:");
+  if (!nuevoNombre || !nuevoTipo || !nuevoMotivo) return;
+
+  await fetch(`/mascotas/${id}`, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json", "Authorization": "Bearer " + token },
+    body: JSON.stringify({ nombre: nuevoNombre, tipo: nuevoTipo, motivo: nuevoMotivo })
+  });
+  cargarMascotas();
+}
+
+async function borrar(id) {
+  if (!confirm("¿Eliminar esta mascota?")) return;
+  await fetch(`/mascotas/${id}`, {
+    method: "DELETE",
+    headers: { "Authorization": "Bearer " + token }
+  });
+  cargarMascotas();
+}
+
+function logout() {
+  localStorage.removeItem("access_token");
+  window.location.href = "/login.html";
+}
+
+cargarMascotas();
+</script>
+</body>
+</html>
